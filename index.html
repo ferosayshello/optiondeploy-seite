@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OptionDeploy Warteliste</title>
+<!-- LIVE-FASSUNG ohne Entwurfswerkzeuge. Formular an MailerLite: ML_ACTION im Skript eintragen. -->
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta name="robots" content="noindex, nofollow"><!-- LIVE: noindex bis zum Fake-Door-Test lassen oder entfernen -->
+<style>
+@font-face{font-family:'Familjen Grotesk';font-style:normal;font-weight:400 700;font-display:swap;src:url(fonts/familjen-grotesk-latin.woff2) format('woff2')}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/space-grotesk-latin.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-400-latin.woff2) format('woff2')}
+@font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-500-latin.woff2) format('woff2')}
+</style>
+<style>
+/* Layout wie Mockup strategy-lab-mockup: Millimeterpapier, ein Strich, der beim Scrollen durch die Stationen läuft; Text links in schmaler Spalte; Warteliste als Kapitel 06. Dunkel, eine Akzentfarbe (offen, umschaltbar). */
+:root{
+  color-scheme: dark;
+  --ink:#0a0d11; --paper:#ebe6da; --paper-dim:rgba(235,230,218,.66); --paper-faint:rgba(235,230,218,.18);
+  --rule:rgba(235,230,218,.09); --field:rgba(10,13,17,.78);
+  --accent:#f4b452; --on-accent:#0a0d11;   /* Bernstein = aktueller Stand (Felix 23.11.), Alternativen umschaltbar */
+  --note:#c9b8f0; --note-bg:rgba(201,184,240,.10); --err:#f2a7a0;
+  --display:'Familjen Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --mono:'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --gutter-l:max(16px, 5vw, env(safe-area-inset-left, 0px));
+  --gutter-r:max(16px, 5vw, env(safe-area-inset-right, 0px));
+}
+:root[data-accent="neutral"]{--accent:#ebe6da;--on-accent:#0a0d11}
+:root[data-accent="blau"]{--accent:#2f6bff;--on-accent:#ffffff}
+:root[data-accent="petrol"]{--accent:#0e8f7e;--on-accent:#ffffff}
+:root[data-accent="bernstein"]{--accent:#f4b452;--on-accent:#0a0d11}
+
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--display);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}
+a{color:var(--paper);text-underline-offset:3px}
+a:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+
+/* Millimeterpapier-Welt */
+.stage{position:fixed;inset:0;z-index:0;pointer-events:none}
+.stage::before{content:"";position:absolute;inset:0;
+  background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px);
+  background-size:64px 64px;-webkit-mask-image:radial-gradient(ellipse at 62% 50%,#000 30%,transparent 78%);mask-image:radial-gradient(ellipse at 62% 50%,#000 30%,transparent 78%)}
+.stage::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--ink) 0%,rgba(10,13,17,.85) 30%,rgba(10,13,17,0) 55%)}
+svg.world{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;fill:var(--paper-dim)}
+.cap.acc{fill:var(--accent)}
+
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--paper-dim)}
+
+/* Kopf */
+header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding-top:calc(18px + env(safe-area-inset-top, 0px));padding-bottom:18px;padding-left:var(--gutter-l);padding-right:var(--gutter-r);
+  background:linear-gradient(var(--ink) 40%,rgba(10,13,17,0))}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--paper)}
+.brand{font-size:24px}
+.od-mark{display:block;width:36px;height:56px;flex:none}
+.od-mark svg{width:100%;height:100%;display:block}
+.od-static{display:none!important}
+@media (prefers-reduced-motion:reduce){.od-anim{display:none!important}.od-static{display:block!important}}
+.progress{display:flex;gap:6px}
+.progress i{display:block;width:22px;height:2px;background:var(--paper-faint);transition:background .4s}
+.progress i.on{background:var(--accent)}
+.head-cta{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--paper-dim);text-decoration:none;padding:10px 0}
+
+/* Kapitel */
+main{position:relative;z-index:2}
+section{min-height:100vh;display:flex;align-items:center;padding-left:var(--gutter-l);padding-right:var(--gutter-r);padding-block:96px}
+.copy{max-width:540px;min-width:0;width:100%}
+.chap{display:flex;gap:14px;align-items:baseline;margin-bottom:22px}
+.chap .n{font-family:var(--mono);color:var(--accent);font-size:13px}
+h1{font-size:clamp(44px,7.4vw,104px);line-height:.94;letter-spacing:-.035em;font-weight:700}
+h1 .ln{display:block;white-space:nowrap}
+h1 em,h2 em{font-style:normal;color:var(--accent)}
+h2{font-size:clamp(32px,4.6vw,64px);line-height:1;letter-spacing:-.03em;font-weight:600;margin-bottom:22px;text-wrap:balance}
+p.lead{font-size:clamp(17px,1.5vw,21px);line-height:1.5;color:var(--paper-dim);max-width:36ch}
+p.lead strong{color:var(--paper);font-weight:500}
+.hero p.lead{margin-top:28px;max-width:40ch}
+.money{display:inline-flex;align-items:center;gap:10px;margin-top:26px;border:1px solid var(--paper-faint);border-radius:999px;padding:10px 16px 10px 13px;font-size:16px;font-weight:500;background:var(--field);max-width:100%}
+.money svg{width:17px;height:17px;flex:none;color:var(--accent)}
+.hero-actions{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.scrollhint{display:flex;align-items:center;gap:12px}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+.btn{border:0;border-radius:999px;padding:0 22px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:600;font-size:15px;text-decoration:none;cursor:pointer}
+.btn:hover{color:var(--on-accent);filter:brightness(1.08)}
+
+/* Chat-Karte */
+.chat{margin-top:30px;border:1px solid var(--paper-faint);border-radius:14px;padding:18px;background:var(--field);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);max-width:440px}
+.msg{font-size:15px;line-height:1.45;padding:10px 0}
+.msg + .msg{border-top:1px solid var(--rule)}
+.msg .who{display:block;margin-bottom:4px}
+.msg.ai .who{color:var(--accent)}
+.typing::after{content:"▍";color:var(--accent);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* Tor */
+ul.gate{list-style:none;margin-top:28px;border-top:1px solid var(--paper-faint)}
+ul.gate li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:13px 0;border-bottom:1px solid var(--paper-faint);font-size:16px}
+ul.gate li .box{width:16px;height:16px;border:1.5px solid var(--paper-dim);border-radius:4px;position:relative}
+ul.gate li.ok .box{border-color:var(--accent);background:var(--accent)}
+ul.gate li.ok .box::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid var(--on-accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+ul.gate li .mono{font-size:11px}
+
+/* Netz */
+ol.net{list-style:none;margin-top:28px;display:grid;gap:10px}
+ol.net li{border:1px solid var(--paper-faint);border-radius:12px;padding:14px 16px;background:var(--field)}
+ol.net li b{display:block;font-weight:600;font-size:17px;margin-bottom:3px}
+ol.net li span{color:var(--paper-dim);font-size:15px;line-height:1.4}
+ol.net li .mono{display:block;margin-bottom:6px;color:var(--accent)}
+.later{display:inline-block;margin-left:10px;border:1px solid var(--paper-faint);border-radius:999px;padding:3px 9px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--paper-dim);vertical-align:middle}
+
+/* Warteliste */
+.cta .copy{max-width:560px}
+form.wl{margin-top:30px;display:grid;gap:22px;border:1px solid var(--paper-faint);border-radius:16px;padding:22px;background:var(--field);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.field{display:grid;gap:9px;min-width:0}
+fieldset.field{border:0;margin:0;padding:0}
+.field>label,fieldset.field>legend{font-size:15px;font-weight:500;padding:0;margin-bottom:0}
+fieldset.field>legend{margin-bottom:9px}
+.req{font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--paper-dim);margin-left:6px;font-weight:400}
+input[type=email],select,textarea{width:100%;background:transparent;border:1px solid var(--paper-faint);border-radius:999px;padding:13px 18px;min-height:48px;color:var(--paper);font:inherit;font-size:15px}
+select{background:var(--ink)}
+textarea{border-radius:14px;min-height:76px;resize:vertical}
+input::placeholder,textarea::placeholder{color:rgba(235,230,218,.5)}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{position:relative;display:inline-flex}
+.pill input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pill span{display:inline-flex;align-items:center;min-height:40px;padding:0 15px;border:1px solid var(--paper-faint);border-radius:999px;font-size:14px;color:var(--paper-dim);cursor:pointer}
+.pill input:checked + span{border-color:var(--accent);color:var(--paper);background:rgba(235,230,218,.06)}
+.pill input:checked + span::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:8px}
+.pill input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.check{display:flex;gap:11px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--paper-dim)}
+.check input{flex:none;width:17px;height:17px;margin:2px 0 0;accent-color:var(--accent)}
+.check strong{color:var(--paper);font-weight:500}
+.commit{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:16px 0;display:grid;gap:12px}
+.err{color:var(--err);font-size:14px;line-height:1.45}
+.form-foot{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+.note{font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--paper-dim)}
+.done{display:grid;gap:10px}
+.done h3{font-size:26px;letter-spacing:-.02em}
+.done p{color:var(--paper-dim);font-size:16px;line-height:1.5}
+ul.isnt{list-style:none;margin-top:26px;display:grid;gap:8px}
+ul.isnt li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;font-size:15px;color:var(--paper-dim);line-height:1.45}
+ul.isnt li::before{content:"";width:10px;height:1.5px;background:var(--paper-dim);margin-top:11px}
+ul.isnt strong{color:var(--paper);font-weight:500}
+
+/* Fragen */
+.faq-sec{min-height:auto;background:var(--ink);padding-block:88px}
+.faq{display:grid;max-width:720px;border-top:1px solid var(--paper-faint);margin-top:8px}
+.faq details{border-bottom:1px solid var(--paper-faint)}
+.faq summary{cursor:pointer;list-style:none;padding:16px 36px 16px 0;position:relative;font-size:17px;font-weight:500;min-height:44px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:6px;top:15px;font-family:var(--mono);color:var(--accent)}
+.faq details[open] summary::after{content:"–"}
+.faq details p{padding:0 0 18px;color:var(--paper-dim);font-size:16px;line-height:1.55;max-width:62ch}
+
+/* Fuß */
+footer{position:relative;z-index:2;border-top:1px solid var(--paper-faint);background:var(--ink);
+  padding-left:var(--gutter-l);padding-right:var(--gutter-r);padding-block:40px 48px;display:grid;gap:28px}
+.legal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 40px}
+.legal h4{margin:0 0 8px;font-size:15px;font-weight:600}
+footer p{font-family:var(--mono);font-size:11.5px;line-height:1.65;color:var(--paper-dim);max-width:70ch;margin:0 0 6px}
+.ph{color:var(--note);background:var(--note-bg);padding:0 4px;border-radius:3px}
+
+/* Entwurfswerkzeuge: vor dem Livegang entfernen */
+.draft{position:fixed;z-index:20;left:max(12px, env(safe-area-inset-left, 0px));bottom:calc(12px + env(safe-area-inset-bottom, 0px));
+  max-width:calc(100vw - 24px);display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;
+  background:rgba(14,16,22,.94);border:1px dashed var(--note);border-radius:14px;padding:10px 12px;font-family:var(--mono);font-size:11px;color:var(--note)}
+.draft b{font-weight:500;letter-spacing:.05em;text-transform:uppercase;margin-right:4px}
+.chip{font:inherit;color:var(--note);background:transparent;border:1px solid rgba(201,184,240,.45);border-radius:999px;padding:0 10px;min-height:30px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{background:var(--note);color:var(--ink)}
+.chip .sw{width:9px;height:9px;border-radius:50%;display:inline-block}
+.a{display:none}
+body.show-a .a{display:inline-block;font-family:var(--mono);font-size:10.5px;line-height:1;color:var(--note);border:1px solid var(--note);border-radius:3px;padding:2px 4px;margin-left:6px;vertical-align:.2em;text-decoration:none;font-weight:400;letter-spacing:0;text-transform:none}
+.assumptions{position:relative;z-index:2;background:var(--ink);border-top:1px dashed var(--note);padding-left:var(--gutter-l);padding-right:var(--gutter-r);padding-block:36px 120px}
+.assumptions h2{font-size:20px;color:var(--note);margin-bottom:14px;letter-spacing:-.01em}
+.assumptions ol{padding-left:22px;display:grid;gap:7px;max-width:92ch;font-size:14px;line-height:1.5;color:var(--paper-dim)}
+.assumptions b{font-family:var(--mono);color:var(--note);font-weight:500}
+
+@media (max-width:760px){
+  .stage::after{background:linear-gradient(0deg,var(--ink) 0%,rgba(10,13,17,.92) 42%,rgba(10,13,17,.15) 70%)}
+  section{align-items:flex-end;padding-bottom:12vh}
+  h1 .ln{white-space:normal}
+  .progress{display:none}
+  .legal{grid-template-columns:minmax(0,1fr)}
+  form.wl{padding:18px}
+}
+/* Mobil-Optimierung (23.11.): Strich hinter dem Text abdämpfen, Kopf deckend, iOS-Zoom vermeiden, Tippflächen */
+input[type=email],select,textarea{font-size:16px}
+.head-cta{min-height:44px;display:inline-flex;align-items:center}
+footer a{display:inline-block;padding:10px 0}
+@media (max-width:760px){
+  header{background:var(--ink);padding-top:calc(14px + env(safe-area-inset-top, 0px));padding-bottom:14px}
+  .brand{font-size:21px}
+  svg.world{opacity:.38}
+  .stage::after{background:linear-gradient(0deg,var(--ink) 0%,rgba(10,13,17,.9) 50%,rgba(10,13,17,.55) 100%)}
+  section{padding-block:88px 10vh}
+  .check input{width:20px;height:20px;margin-top:0}
+}
+@media (prefers-reduced-motion:reduce){.typing::after{animation:none}}
+</style>
+
+</head>
+<body>
+<div class="stage" aria-hidden="true">
+  <svg class="world" id="world" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="fade" x1="0" x2="1"><stop offset="0" stop-color="#ebe6da" stop-opacity=".15"/><stop offset=".5" stop-color="#ebe6da" stop-opacity=".95"/><stop offset="1" stop-color="#ebe6da"/></linearGradient>
+      <pattern id="mesh" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <path d="M0 0H22M0 0V22" style="stroke:var(--accent)" stroke-opacity=".55" stroke-width="1" fill="none"/>
+      </pattern>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <line x1="380" x2="940" y1="300" y2="300" stroke="#ebe6da" stroke-opacity=".18" stroke-dasharray="3 6"/>
+    <g id="L-payoff" opacity="0">
+      <g id="strikes"></g>
+      <text class="cap" x="388" y="270">Gewinn</text><text class="cap" x="388" y="332">Verlust</text>
+      <text class="cap acc" x="700" y="128" text-anchor="middle">Payoff bei Verfall</text>
+    </g>
+    <g id="L-backtest" opacity="0">
+      <rect x="790" y="70" width="150" height="460" fill="#ebe6da" fill-opacity=".045"/>
+      <text class="cap" x="800" y="92">Out-of-sample</text>
+      <text class="cap" x="388" y="560">Beginn Daten</text><text class="cap" x="940" y="560" text-anchor="end">Heute</text>
+      <text class="cap" x="388" y="92">Beispielkurve · keine echten Ergebnisse</text>
+    </g>
+    <g id="L-gate" opacity="0">
+      <line x1="380" x2="940" y1="470" y2="470" style="stroke:var(--accent)" stroke-opacity=".7" stroke-dasharray="6 6"/>
+      <text class="cap acc" x="940" y="490" text-anchor="end">Deine Grenze: max. Drawdown</text>
+    </g>
+    <g id="L-net" opacity="0">
+      <path id="netpath" fill="url(#mesh)" stroke="none"/>
+      <path id="netedge" fill="none" style="stroke:var(--accent)" stroke-opacity=".8" stroke-width="1.2" stroke-dasharray="2 5"/>
+      <text class="cap acc" x="940" y="560" text-anchor="end">Server-Netz bei IBKR</text>
+    </g>
+    <path id="line" fill="none" stroke="url(#fade)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <path id="live" fill="none" style="stroke:var(--accent)" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" filter="url(#glow)" opacity="0"/>
+    <circle id="dot" r="5" style="fill:var(--accent)" filter="url(#glow)" opacity="0"/>
+    <text id="dotcap" class="cap acc" opacity="0"></text>
+  </svg>
+</div>
+
+<header>
+  <a class="brand" href="#top" aria-label="OptionDeploy, zum Seitenanfang" style="text-decoration:none">
+    <!-- Wortmarke Konzept C8 (statisch) -->
+    <span role="img" aria-label="OptionDeploy" style="font-family:'Space Grotesk',sans-serif;font-weight:600;letter-spacing:-0.02em;line-height:1;white-space:nowrap;color:#EAE6DB">option<svg aria-hidden="true" viewBox="16 6 54 84" style="width:0.5em;height:0.78em;vertical-align:-0.03em;margin:0 0.01em 0 0.03em"><circle cx="42" cy="64" r="18" fill="none" stroke="#EAE6DB" stroke-width="12"/><path d="M 60 82 L 60 34" fill="none" stroke="#EAE6DB" stroke-width="12" stroke-linecap="round"/><circle cx="60" cy="15" r="7" fill="#F4B452"/></svg>eploy</span>
+  </a>
+  <div class="progress" id="prog" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <a class="head-cta" href="#warteliste">Warteliste</a>
+</header>
+
+<main id="top">
+  <section class="hero" data-state="0">
+    <div class="copy">
+      <div class="chap"><span class="n">00</span><span class="mono">Optionsstrategien für IBKR</span></div>
+      <h1><span class="ln">Vom Einfall</span><span class="ln">zum <em>Live-Trade.</em></span></h1>
+      <p class="lead"><span data-brand>OptionDeploy</span> testet deine Optionsstrategie an historischen Daten, schickt sie ins Paper-Trading und bringt sie dann auf dein <strong>IBKR-Konto</strong>. Gesteuert per Chat mit deiner KI, auf Deutsch.</p>
+      <div class="money">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="8.5" width="14" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        Dein Geld bleibt auf deinem IBKR-Konto.
+      </div>
+      <div class="hero-actions">
+        <a class="btn" href="#warteliste">Auf die Warteliste</a>
+        <div class="scrollhint"><span class="od-mark"><svg viewBox="16 6 54 84" class="od-anim" aria-hidden="true">
+<circle cx="42" cy="64" r="18" fill="none" stroke="#EAE6DB" stroke-width="12" stroke-dasharray="113.1" stroke-dashoffset="113.1"><animate attributeName="stroke-dashoffset" values="113.1;113.1;0;0;113.1" keyTimes="0;0.3;0.55;0.96;1" dur="5s" repeatCount="indefinite"/></circle>
+<path d="M 60 82 L 60 34" fill="none" stroke="#EAE6DB" stroke-width="12" stroke-linecap="round"><animate attributeName="opacity" values="1;0;1;0;1;1" keyTimes="0;0.075;0.15;0.225;0.3;1" calcMode="discrete" dur="5s" repeatCount="indefinite"/></path>
+<circle cx="60" cy="15" r="6" fill="#0B0D11" stroke="#F4B452" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.6;0.63;0.96;1" dur="5s" repeatCount="indefinite"/></circle>
+<circle cx="60" cy="15" r="7" fill="#F4B452" opacity="0"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.78;0.81;0.96;1" dur="5s" repeatCount="indefinite"/><animate attributeName="r" values="0;0;9;7;7" keyTimes="0;0.78;0.83;0.88;1" dur="5s" repeatCount="indefinite"/></circle>
+</svg><svg viewBox="16 6 54 84" class="od-static" aria-hidden="true">
+<circle cx="42" cy="64" r="18" fill="none" stroke="#EAE6DB" stroke-width="12"/>
+<path d="M 60 82 L 60 34" fill="none" stroke="#EAE6DB" stroke-width="12" stroke-linecap="round"/>
+<circle cx="60" cy="15" r="7" fill="#F4B452"/>
+</svg></span><span class="mono">Ein Strich, vier Stationen</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-state="1">
+    <div class="copy">
+      <div class="chap"><span class="n">01</span><span class="mono">Idee</span></div>
+      <h2>Du beschreibst.<br>Der Strich zeichnet.</h2>
+      <p class="lead">Keine Code-Zeile, kein Formular-Labyrinth. Du sagst, was du handeln willst, <span data-brand>OptionDeploy</span> baut daraus die Position und zeigt ihr Profil.</p>
+      <div class="chat">
+        <div class="msg"><span class="who mono">Du</span>Teste eine Broken Wing Butterfly auf SPX. Einstieg nach einem VIX-Anstieg, Schluss bei 50 % des Maximalgewinns.</div>
+        <div class="msg ai"><span class="who mono" data-brand>OptionDeploy</span><span class="typing">Position gebaut. Starte Backtest mit 1-Minuten-Daten </span></div>
+      </div>
+    </div>
+  </section>
+
+  <section data-state="2">
+    <div class="copy">
+      <div class="chap"><span class="n">02</span><span class="mono">Backtest</span></div>
+      <h2>Jahre an Daten.<br>In Minuten getestet.</h2>
+      <p class="lead">Der Strich läuft durch die Vergangenheit, mit Spreads, Kommissionen und echten Ausstiegsregeln. Der letzte Abschnitt bleibt verdeckt: <strong>Out-of-sample</strong>, damit du siehst, ob die Idee auch auf Daten hält, die sie nie gesehen hat. Die historischen Optionsdaten bringst du in der Beta selbst mit.</p>
+    </div>
+  </section>
+
+  <section data-state="3">
+    <div class="copy">
+      <div class="chap"><span class="n">03</span><span class="mono">Prüfung</span></div>
+      <h2>Weiter geht es<br>nur durchs Tor.</h2>
+      <p class="lead">Bevor eine Strategie ins Paper-Trading darf, prüft <span data-brand>OptionDeploy</span> deine eigenen Kriterien. Nicht die KI entscheidet, sondern deine Regeln.</p>
+      <ul class="gate">
+        <li class="ok"><span class="box"></span>Out-of-sample-Test bestanden<span class="mono">Kriterium</span></li>
+        <li class="ok"><span class="box"></span>Mindestanzahl an Trades erreicht<span class="mono">Kriterium</span></li>
+        <li class="ok"><span class="box"></span>Drawdown unter deiner Grenze<span class="mono">Kriterium</span></li>
+        <li><span class="box"></span>Parameter stabil im Walk-forward<span class="mono">Kriterium</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section data-state="4">
+    <div class="copy">
+      <div class="chap"><span class="n">04</span><span class="mono">Paper</span></div>
+      <h2>Der Strich wird<br><em>lebendig.</em></h2>
+      <p class="lead">Ab jetzt zeichnet der Markt. Deine Strategie handelt im IBKR-Paper-Konto mit echten Kursen und echten Order-Regeln, bis sie zeigt, dass Backtest und Wirklichkeit zusammenpassen.</p>
+    </div>
+  </section>
+
+  <section data-state="5">
+    <div class="copy">
+      <div class="chap"><span class="n">05</span><span class="mono">Live</span><span class="later">Später</span></div>
+      <h2>Nie ohne Netz.</h2>
+      <p class="lead">Live schaltest nur du frei, je Strategie und mit Bestätigung. Das kommt nach der Beta und nach rechtlicher Prüfung. Unter jeder Position liegt dann ein Netz in drei Lagen.</p>
+      <ol class="net">
+        <li><span class="mono">Lage 1</span><b>Stop im Bot</b><span>Preiskontrolle nach deinen Regeln, nur in der regulären Handelszeit.</span></li>
+        <li><span class="mono">Lage 2</span><b>Bedingte Order auf dem IBKR-Server</b><span>Greift auch, wenn dein Rechner oder die Verbindung ausfällt.</span></li>
+        <li><span class="mono">Lage 3</span><b>Abgleich nach jedem Reconnect</b><span>Fehlt ein Netz, schlägt <span data-brand>OptionDeploy</span> Alarm und setzt es neu.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="cta" id="warteliste" data-state="5">
+    <div class="copy">
+      <div class="chap"><span class="n">06</span><span class="mono">Warteliste</span></div>
+      <h2>Die Beta beginnt<br>mit Backtest und Paper.</h2>
+      <p class="lead">Für deutschsprachige Optionshändler mit IBKR-Konto. Noch nicht verfügbar. Trag dich ein, dann melden wir uns vor dem Start und fragen nach deiner Strategie.</p>
+
+      <!-- ANBINDUNG: action/Feldnamen an den gewählten Newsletter-Anbieter anpassen -->
+      <form class="wl" id="wl-form" novalidate>
+        <input type="hidden" name="herkunft" id="herkunft" value="direkt">
+        <div class="field">
+          <label for="email">E-Mail-Adresse<span class="req">Pflicht</span></label>
+          <input type="email" id="email" name="email" autocomplete="email" placeholder="deine@email.de" required>
+        </div>
+
+        <fieldset class="field">
+          <legend>Hast du ein Konto bei Interactive Brokers?<span class="req">Pflicht</span></legend>
+          <div class="pills">
+            <label class="pill"><input type="radio" name="ibkr" id="ibkr-live" value="live"><span>Ja, mit echtem Geld</span></label>
+            <label class="pill"><input type="radio" name="ibkr" id="ibkr-paper" value="paper"><span>Nur Paper</span></label>
+            <label class="pill"><input type="radio" name="ibkr" id="ibkr-plan" value="geplant"><span>Geplant</span></label>
+            <label class="pill"><input type="radio" name="ibkr" id="ibkr-nein" value="nein"><span>Nein</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Welche Strategie willst du testen?<span class="req">Pflicht · mehrere möglich</span></legend>
+          <div class="pills">
+            <label class="pill"><input type="checkbox" name="strategie" id="s-ic" value="iron-condor"><span>Iron Condor</span></label>
+            <label class="pill"><input type="checkbox" name="strategie" id="s-ib" value="iron-butterfly"><span>Iron Butterfly</span></label>
+            <label class="pill"><input type="checkbox" name="strategie" id="s-bwb" value="broken-wing"><span>Broken Wing Butterfly</span></label>
+            <label class="pill"><input type="checkbox" name="strategie" id="s-vs" value="vertical"><span>Credit- oder Debit-Spread</span></label>
+            <label class="pill"><input type="checkbox" name="strategie" id="s-cal" value="calendar"><span>Calendar</span></label>
+            <label class="pill"><input type="checkbox" name="strategie" id="s-0dte" value="0dte"><span>0DTE auf SPX/SPY</span></label>
+            <label class="pill"><input type="checkbox" name="strategie" id="s-eigene" value="eigene"><span>Eigene</span></label>
+          </div>
+          <label for="s-text" class="note" style="margin-top:6px">In einem Satz, wenn du magst</label>
+          <textarea id="s-text" name="strategie_text" placeholder="z. B. Iron Butterfly auf SPX, Einstieg 10:00 ET, Stop bei doppelter Prämie"></textarea>
+        </fieldset>
+
+        <div class="commit">
+          <label class="check" for="beta-zusage">
+            <input type="checkbox" id="beta-zusage" name="beta_zusage" value="ja">
+            <span><strong>Ich würde für die Beta bezahlen.</strong> Freiwillig und unverbindlich. Preis und Umfang erfährst du vor dem Start, dann entscheidest du.</span>
+          </label>
+          <div class="field" id="preis-wrap" hidden>
+            <label for="preis">Was wäre sie dir im Monat wert?</label>
+            <select id="preis" name="preis">
+              <option value="">Bitte wählen</option>
+              <option>bis 29 €</option>
+              <option>30 bis 59 €</option>
+              <option>60 bis 99 €</option>
+              <option>100 € oder mehr</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="check" for="dsgvo">
+          <input type="checkbox" id="dsgvo" name="dsgvo" required>
+          <span>Ich möchte E-Mails zur Beta bekommen und habe die <a href="#datenschutz">Datenschutzerklärung</a> gelesen. Widerruf jederzeit über den Link in jeder E-Mail.<span class="req">Pflicht</span></span>
+        </label>
+
+        <div class="err" id="form-err" role="alert" hidden></div>
+
+        <div class="form-foot">
+          <button class="btn" type="submit">Auf die Liste</button>
+          <span class="note">Du bekommst eine E-Mail mit Bestätigungslink (Betreff „Confirmation email“, auf Englisch). Erst danach stehst du auf der Liste.</span>
+        </div>
+      </form>
+
+      <ul class="isnt">
+        <li><span><strong>Keine Anlageberatung</strong> und keine Strategieempfehlungen.</span></li>
+        <li><span><strong>Keine Signale</strong> und kein Kopieren fremder Trades.</span></li>
+        <li><span><strong>Keine Vermögensverwaltung.</strong> Nur du handelst in deinem Konto.</span></li>
+        <li><span><strong>Kein Gewinnversprechen.</strong> Ein guter Backtest sagt nichts Sicheres über die Zukunft.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="faq-sec" aria-labelledby="faq-h">
+    <div class="copy" style="max-width:720px">
+      <div class="chap"><span class="n">07</span><span class="mono">Fragen</span></div>
+      <h2 id="faq-h" style="font-size:clamp(28px,3.4vw,44px)">Was du vorher wissen solltest.</h2>
+      <div class="faq">
+        <details>
+          <summary>Hat <span data-brand>OptionDeploy</span> Zugriff auf mein Geld?</summary>
+          <p>Nein. Dein Geld bleibt auf deinem IBKR-Konto. Die Software läuft bei dir und verbindet sich mit deinem eigenen IB Gateway. Deine Zugangsdaten gibst du nicht weiter. Ein- und Auszahlungen kann die Software nicht auslösen.</p>
+        </details>
+        <details>
+          <summary>Woher kommen die historischen Optionsdaten?</summary>
+          <p>In der Beta nutzt du dein eigenes Datenabo, zum Beispiel bei ThetaData. Ob wir Daten später selbst bereitstellen, hängt von den Lizenzbedingungen ab.</p>
+        </details>
+        <details>
+          <summary>Muss ich programmieren können?</summary>
+          <p>Nein. Du beschreibst deine Regeln im Chat mit deinem eigenen KI-Assistenten und prüfst das Ergebnis im Backtest. Programmierkenntnisse helfen, sind aber keine Voraussetzung.</p>
+        </details>
+        <details>
+          <summary>Wann startet die Beta und was kostet sie?</summary>
+          <p>Einen Termin nennen wir, sobald er feststeht. Preis und Umfang bekommst du vor dem Start per E-Mail. Die Warteliste ist kostenlos und verpflichtet dich zu nichts.</p>
+        </details>
+        <details>
+          <summary>Wer steckt dahinter?</summary>
+          <p><span class="ph">[Felix: ein, zwei Sätze zu Person und Hintergrund]</span></p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="legal">
+    <div id="impressum">
+      <h4>Impressum</h4>
+      <p>Angaben gemäß § 5 DDG</p>
+      <p><span class="ph">[Vor- und Nachname bzw. Firma und Rechtsform]</span><br><span class="ph">[Straße Hausnummer]</span><br><span class="ph">[PLZ Ort]</span></p>
+      <p>E-Mail: <a href="mailto:kontakt@optiondeploy.de">kontakt@optiondeploy.de</a><br>Telefon: <span class="ph">[Telefonnummer]</span></p>
+      <p><span class="ph">[USt-IdNr. falls vorhanden · Registergericht und -nummer falls Gesellschaft]</span></p>
+      <p>Verantwortlich nach § 18 Abs. 2 MStV: <span class="ph">[Name, Anschrift]</span></p>
+    </div>
+    <div id="datenschutz">
+      <h4>Datenschutz</h4>
+      <p><span class="ph">[Datenschutzerklärung: Verantwortlicher, Zweck Warteliste, Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO, Newsletter-Anbieter als Auftragsverarbeiter, Speicherdauer, Rechte, Widerruf, Hosting, Schriften lokal]</span></p>
+    </div>
+    <div>
+      <h4><span data-brand>OptionDeploy</span></h4>
+      <p>Arbeitsname · in Entwicklung · Stand November 2026</p>
+      <p><a href="#warteliste">Warteliste</a></p>
+    </div>
+  </div>
+  <div>
+    <p>Keine Anlageberatung. <span data-brand>OptionDeploy</span> ist ein Software-Werkzeug und gibt keine Empfehlungen zum Kauf oder Verkauf von Finanzinstrumenten. Es werden keine echten Handelssignale oder Performance-Ergebnisse dargestellt; alle Kurven sind illustrativ.</p>
+    <p>Optionshandel ist mit erheblichen Risiken verbunden und kann zum Totalverlust führen. Backtest- und Paper-Ergebnisse sind simuliert und keine Garantie für künftige Ergebnisse.</p>
+    <p>Interactive Brokers und IBKR sind Marken der Interactive Brokers LLC. <span data-brand>OptionDeploy</span> steht in keiner Verbindung zu Interactive Brokers.</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  // Name tauschen für Fake-Door-Variante B: setBrand('OptionKata')
+  window.setBrand = name => { document.querySelectorAll('[data-brand]').forEach(el => el.textContent = name); document.title = name + ' Warteliste'; };
+
+  // Der Strich (aus dem Mockup)
+  const N = 160, X0 = 380, X1 = 940, MID = 300;
+  const xs = Array.from({length:N}, (_,i) => X0 + (X1 - X0) * i / (N - 1));
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const idle = xs.map((_,i) => MID + Math.sin(i / 9) * 3);
+  const a = .30, b = .52, c = .68;
+  const payoff = xs.map((_,i) => { const t = i/(N-1); let v;
+    if (t < a) v = .08; else if (t < b) v = .08 + (t-a)/(b-a) * .92; else if (t < c) v = 1 - (t-b)/(c-b) * 1.45; else v = -.45;
+    return MID - v * 170; });
+  const eq = []; let y = 0;
+  for (let i = 0; i < N; i++) { const t = i/(N-1); let d = .9 + (rnd() - .5) * 5.2; if (t > .42 && t < .5) d -= 3.1; y += d; eq.push(y); }
+  const lo = Math.min(...eq), hi = Math.max(...eq);
+  const equity = eq.map(v => 470 - (v - lo) / (hi - lo) * 360);
+  const states = [idle, payoff, equity, equity, equity, equity];
+  const L = id => document.getElementById(id);
+  const line = L('line'), live = L('live'), dot = L('dot'), dotcap = L('dotcap');
+  const NS = 'http://www.w3.org/2000/svg';
+  [[a,'Long'],[b,'Short ×2'],[c,'Long']].forEach(([t,lab]) => { const x = X0 + (X1-X0)*t;
+    const ln = document.createElementNS(NS,'line'); ln.setAttribute('x1',x); ln.setAttribute('x2',x); ln.setAttribute('y1',150); ln.setAttribute('y2',470); ln.setAttribute('stroke','#ebe6da'); ln.setAttribute('stroke-opacity','.14');
+    const tx = document.createElementNS(NS,'text'); tx.setAttribute('class','cap'); tx.setAttribute('x',x); tx.setAttribute('y',500); tx.setAttribute('text-anchor','middle'); tx.textContent = lab;
+    L('strikes').append(ln, tx); });
+  const path = ys => ys.map((v,i) => (i ? 'L' : 'M') + xs[i].toFixed(1) + ' ' + v.toFixed(1)).join('');
+  const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+  const clamp = (v,lo=0,hi=1) => Math.max(lo, Math.min(hi, v));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const secs = [...document.querySelectorAll('section[data-state]')];
+  const prog = [...document.querySelectorAll('#prog i')];
+  function stateF() {
+    const mid = innerHeight / 2; let f = 0;
+    for (let k = 0; k < secs.length; k++) {
+      const r = secs[k].getBoundingClientRect(); const st = +secs[k].dataset.state;
+      if (r.top <= mid) {
+        const next = secs[k+1] ? +secs[k+1].dataset.state : st;
+        const local = clamp((mid - r.top) / r.height);
+        f = st + (next - st) * ease(clamp((local - .55) / .45));
+      }
+    }
+    return f;
+  }
+  const t0 = performance.now();
+  function frame(now) {
+    const f = stateF(); const i = Math.floor(f), m = f - i;
+    const A = states[Math.min(i, 5)], B = states[Math.min(i + 1, 5)];
+    const ys = A.map((v,k) => v + (B[k] - v) * m);
+    line.setAttribute('d', path(ys));
+    const w = k => clamp(1 - Math.abs(f - k) * 1.6);
+    L('L-payoff').setAttribute('opacity', w(1));
+    L('L-backtest').setAttribute('opacity', Math.max(w(2), w(3)*.9));
+    L('L-gate').setAttribute('opacity', w(3));
+    const liveW = clamp(f - 3.4), netW = clamp((f - 4.4) * 1.6);
+    const k0 = Math.floor(N * .82);
+    const tick = reduce ? 0 : Math.sin((now - t0) / 260) * 5;
+    const tail = ys.slice(k0).map((v,k,arr) => k === arr.length - 1 ? v + tick * liveW : v);
+    live.setAttribute('d', tail.map((v,k) => (k ? 'L' : 'M') + xs[k0 + k].toFixed(1) + ' ' + v.toFixed(1)).join(''));
+    live.setAttribute('opacity', liveW);
+    const ex = xs[N-1], ey = tail[tail.length - 1];
+    dot.setAttribute('cx', ex); dot.setAttribute('cy', ey); dot.setAttribute('opacity', liveW);
+    dot.setAttribute('r', 4.5 + (reduce ? 0 : (Math.sin((now - t0)/300) + 1) * 1.6));
+    dotcap.setAttribute('x', ex - 10); dotcap.setAttribute('y', ey - 16); dotcap.setAttribute('text-anchor','end');
+    dotcap.textContent = f > 4.5 ? 'Live · später' : 'Paper · Port 7497';
+    dotcap.setAttribute('opacity', liveW);
+    const net = ys.map(v => v + 46);
+    const top = net.map((v,k) => (k ? 'L' : 'M') + xs[k].toFixed(1) + ' ' + v.toFixed(1)).join('');
+    L('netpath').setAttribute('d', top + `L${X1} ${Math.max(...net) + 30} L${X0} ${Math.max(...net) + 30} Z`);
+    L('netedge').setAttribute('d', top);
+    L('L-net').setAttribute('opacity', netW * .9);
+    L('netpath').style.clipPath = `inset(0 ${(1 - netW) * 100}% 0 0)`;
+    const active = Math.round(f);
+    prog.forEach((p,k) => p.classList.toggle('on', k <= active));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Herkunft für Test 5, z. B. Link im Profil mit ?src=ig
+  try { const q = new URLSearchParams(location.search).get('src'); if (q && /^[a-z0-9-]{1,20}$/i.test(q)) L('herkunft').value = q.toLowerCase(); } catch (e) {}
+
+  // Formular -> MailerLite (Double-Opt-in je Formular in MailerLite eingeschaltet)
+  // ML_ACTION: aus dem HTML-Code des eingebetteten MailerLite-Formulars das action-Attribut übernehmen.
+  // Feldnamen = Schlüssel der eigenen Felder in MailerLite (Typ Text): ibkr_konto, strategie, strategie_text, beta_zusage, beta_preis, herkunft
+  const ML_ACTION = 'https://assets.mailerlite.com/jsonp/2822136/forms/205100768094586852/subscribe';
+  const zusage = L('beta-zusage'), preis = L('preis-wrap');
+  zusage.addEventListener('change', () => { preis.hidden = !zusage.checked; });
+  const form = L('wl-form'), err = L('form-err');
+  const btn = form.querySelector('button[type="submit"]');
+  const showErr = msgs => { err.textContent = ''; msgs.forEach((m,i) => { if (i) err.append(document.createElement('br')); err.append(m); }); err.hidden = false; };
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const msgs = [];
+    const email = L('email');
+    if (!email.value || !email.checkValidity()) msgs.push('Bitte gib eine gültige E-Mail-Adresse ein.');
+    const ibkr = form.querySelector('input[name="ibkr"]:checked');
+    if (!ibkr) msgs.push('Bitte sag uns, ob du ein IBKR-Konto hast.');
+    const strat = [...form.querySelectorAll('input[name="strategie"]:checked')].map(c => c.value);
+    if (!strat.length && !L('s-text').value.trim()) msgs.push('Bitte wähl mindestens eine Strategie oder beschreib deine eigene.');
+    if (!L('dsgvo').checked) msgs.push('Bitte bestätige die Einwilligung zum E-Mail-Versand.');
+    if (msgs.length) { showErr(msgs); return; }
+    err.hidden = true;
+    if (!ML_ACTION) { showErr(['Die Anmeldung ist noch nicht freigeschaltet. Bitte versuch es in ein paar Tagen noch einmal.']); return; }
+    const fd = new FormData();
+    fd.append('fields[email]', email.value.trim());
+    fd.append('fields[ibkr_konto]', ibkr.value);
+    fd.append('fields[strategie]', strat.join(', '));
+    fd.append('fields[strategie_text]', L('s-text').value.trim().slice(0, 500));
+    fd.append('fields[beta_zusage]', zusage.checked ? 'ja' : 'nein');
+    fd.append('fields[beta_preis]', zusage.checked ? L('preis').value : '');
+    fd.append('fields[herkunft]', L('herkunft').value);
+    fd.append('ml-submit', '1');
+    fd.append('anticsrf', 'true');
+    btn.disabled = true; btn.textContent = 'Wird gesendet …';
+    try {
+      await fetch(ML_ACTION, { method: 'POST', body: fd, mode: 'no-cors' });
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Auf die Liste';
+      showErr(['Das hat nicht geklappt. Prüf deine Internetverbindung und versuch es noch einmal.']);
+      return;
+    }
+    const addr = email.value.trim();
+    form.replaceChildren();
+    const d = document.createElement('div'); d.className = 'done'; d.setAttribute('role','status');
+    const h = document.createElement('h3'); h.textContent = 'Fast geschafft.';
+    const p1 = document.createElement('p'); p1.append('Wir haben dir eine E-Mail an '); const st = document.createElement('strong'); st.style.color = 'var(--paper)'; st.textContent = addr; p1.append(st, ' geschickt. Absender ist OptionDeploy (kontakt@optiondeploy.de), Betreff „Confirmation email“. Die Mail ist auf Englisch: Klick darin auf den Bestätigungs-Button, dann stehst du auf der Warteliste.');
+    const p2 = document.createElement('p'); p2.className = 'note'; p2.textContent = 'Keine E-Mail da? Schau im Spam-Ordner nach.';
+    d.append(h, p1, p2); form.append(d);
+  });
+  // Rückkehr nach Klick auf den Bestätigungslink (MailerLite-Weiterleitung auf …/#bestaetigt)
+  if (location.hash === '#bestaetigt') {
+    form.replaceChildren();
+    const d = document.createElement('div'); d.className = 'done'; d.setAttribute('role','status');
+    const h = document.createElement('h3'); h.textContent = 'Bestätigt. Du stehst auf der Warteliste.';
+    const p1 = document.createElement('p'); p1.textContent = 'Danke. Sobald es Neuigkeiten zur Beta gibt, schreiben wir dir an diese Adresse. Abmelden kannst du dich jederzeit über den Link in jeder E-Mail.';
+    d.append(h, p1); form.append(d);
+    form.scrollIntoView({ block: 'center' });
+  }
+})();
+</script>
+</body>
+</html>
