@@ -160,6 +160,8 @@ ul.isnt strong{color:var(--paper);font-weight:500}
 footer{position:relative;z-index:2;border-top:1px solid var(--paper-faint);background:var(--ink);
   padding-left:var(--gutter-l);padding-right:var(--gutter-r);padding-block:40px 48px;display:grid;gap:28px}
 .legal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 40px}
+.disclaimer{border-top:1px solid var(--paper-faint);padding-top:20px}
+.disclaimer p{max-width:120ch}
 .legal h4{margin:0 0 8px;font-size:15px;font-weight:600}
 footer p{font-family:var(--mono);font-size:11.5px;line-height:1.65;color:var(--paper-dim);max-width:70ch;margin:0 0 6px}
 .ph{color:var(--note);background:var(--note-bg);padding:0 4px;border-radius:3px}
@@ -389,7 +391,7 @@ footer a{display:inline-block;padding:10px 0}
 
         <label class="check" for="dsgvo">
           <input type="checkbox" id="dsgvo" name="dsgvo" required>
-          <span>Ich möchte E-Mails zur Beta bekommen und habe die <a href="#datenschutz">Datenschutzerklärung</a> gelesen. Widerruf jederzeit über den Link in jeder E-Mail.<span class="req">Pflicht</span></span>
+          <span>Ich möchte E-Mails zur Beta bekommen und habe die <a href="datenschutz/" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen. Widerruf jederzeit über den Link in jeder E-Mail.<span class="req">Pflicht</span></span>
         </label>
 
         <div class="err" id="form-err" role="alert" hidden></div>
@@ -441,6 +443,11 @@ footer a{display:inline-block;padding:10px 0}
 
 <footer>
   <div class="legal">
+    <div>
+      <h4><span data-brand>OptionDeploy</span></h4>
+      <p>Arbeitsname · in Entwicklung · Stand Dezember 2026</p>
+      <p><a href="#warteliste">Warteliste</a></p>
+    </div>
     <div id="impressum">
       <h4>Impressum</h4>
       <p>Angaben gemäß § 5 DDG</p>
@@ -449,21 +456,11 @@ footer a{display:inline-block;padding:10px 0}
       <p>Verantwortlich nach § 18 Abs. 2 MStV: Felix Rose, Anschrift wie oben</p>
     </div>
     <div id="datenschutz">
-      <h4>Datenschutz</h4>
-      <p><strong>Verantwortlich:</strong> die im Impressum genannte Person, erreichbar unter <a href="mailto:kontakt@optiondeploy.de">kontakt@optiondeploy.de</a>.</p>
-      <p><strong>Aufruf der Seite:</strong> Die Seite liegt bei statichost.eu (Variable Object Assignment, Stockholm, Schweden; Server in der EU). Zum Ausliefern wird deine IP-Adresse verarbeitet, laut Anbieter aber nicht gespeichert. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO. Die Seite setzt keine Cookies, nutzt kein Tracking und lädt nichts von Dritten; die Schriften liegen auf demselben Server.</p>
-      <p><strong>Warteliste:</strong> Wir speichern deine E-Mail-Adresse, deine Angaben zu IBKR-Konto, Strategie und, falls du sie machst, zur Beta-Zusage und Preisspanne, dazu die Herkunft der Anmeldung (z. B. Instagram) sowie Zeitpunkt und IP-Adresse von Anmeldung und Bestätigung. Zweck: dich über die Beta informieren, Rückfragen zu deiner Strategie stellen und die Nachfrage einschätzen. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du stehst erst auf der Liste, wenn du den Link in der Bestätigungsmail klickst (Double-Opt-in); Zeitpunkt und IP speichern wir als Nachweis. Du kannst die Einwilligung jederzeit über den Abmeldelink in jeder E-Mail oder per Mail an uns widerrufen. Wir löschen deine Daten nach dem Widerruf oder wenn das Projekt endet; unbestätigte Anmeldungen spätestens nach 30 Tagen.</p>
-      <p><strong>E-Mail-Versand:</strong> Für Warteliste und E-Mails nutzen wir MailerLite (MailerLite Limited, Dublin, Irland) als Auftragsverarbeiter nach Art. 28 DSGVO. Die Daten liegen laut Anbieter in der EU; für Übermittlungen in Drittländer gelten Standardvertragsklauseln. MailerLite erfasst, ob unsere E-Mails geöffnet und Links darin angeklickt werden.</p>
-      <p><strong>Mails an uns:</strong> Mails an kontakt@optiondeploy.de leitet ImprovMX (ImprovMX Inc., Dover, USA) an unser Postfach weiter. Der Inhalt wird dabei nur bis zur Zustellung zwischengespeichert (laut Anbieter in Frankreich), Absender und Betreff stehen bis zu 7 Tage in Protokollen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; für Übermittlungen in die USA gelten Standardvertragsklauseln.</p>
-      <p><strong>Deine Rechte:</strong> Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO), Widerruf deiner Einwilligung (Art. 7 Abs. 3 DSGVO) und Beschwerde bei einer Datenschutz-Aufsichtsbehörde (Art. 77 DSGVO). Stand: Dezember 2026.</p>
-    </div>
-    <div>
-      <h4><span data-brand>OptionDeploy</span></h4>
-      <p>Arbeitsname · in Entwicklung · Stand Dezember 2026</p>
-      <p><a href="#warteliste">Warteliste</a></p>
+      <h4>Rechtliches</h4>
+      <p><a href="datenschutz/">Datenschutzerklärung</a></p>
     </div>
   </div>
-  <div>
+  <div class="disclaimer">
     <p>Keine Anlageberatung. <span data-brand>OptionDeploy</span> ist ein Software-Werkzeug und gibt keine Empfehlungen zum Kauf oder Verkauf von Finanzinstrumenten. Es werden keine echten Handelssignale oder Performance-Ergebnisse dargestellt; alle Kurven sind illustrativ.</p>
     <p>Optionshandel ist mit erheblichen Risiken verbunden und kann zum Totalverlust führen. Backtest- und Paper-Ergebnisse sind simuliert und keine Garantie für künftige Ergebnisse.</p>
     <p>Interactive Brokers und IBKR sind Marken der Interactive Brokers LLC. <span data-brand>OptionDeploy</span> steht in keiner Verbindung zu Interactive Brokers.</p>
