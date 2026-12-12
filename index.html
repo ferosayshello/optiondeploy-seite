@@ -202,6 +202,12 @@ footer a{display:inline-block;padding:10px 0}
   .check input{width:20px;height:20px;margin-top:0}
 }
 @media (prefers-reduced-motion:reduce){.typing::after{animation:none}}
+/* Mobil (12.12.): gleichmäßige Abstände statt Vollbild-Abschnitten */
+@media (max-width:760px){
+  section{min-height:auto;align-items:flex-start;padding-block:44px}
+  section.hero{min-height:100svh;align-items:flex-end;padding-bottom:12vh}
+  .faq-sec{padding-block:44px 64px}
+}
 </style>
 
 </head>
